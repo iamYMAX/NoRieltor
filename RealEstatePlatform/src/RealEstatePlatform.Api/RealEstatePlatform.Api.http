@@ -1,0 +1,6 @@
+@RealEstatePlatform.Api_HostAddress = http://localhost:5023
+
+GET {{RealEstatePlatform.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

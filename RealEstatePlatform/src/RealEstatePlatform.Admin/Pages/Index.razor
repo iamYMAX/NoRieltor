@@ -1,0 +1,271 @@
+@page "/"
+@using Microsoft.EntityFrameworkCore
+@using RealEstatePlatform.Domain.Entities
+@using RealEstatePlatform.Domain.Enums
+@using RealEstatePlatform.Infrastructure.Data
+@using RealEstatePlatform.Bot.Services
+@inject ApplicationDbContext Context
+@inject IBotNotificationService NotificationService
+
+<div class="container mt-4">
+<h1>Admin Dashboard</h1>
+
+<ul class="nav nav-tabs" id="adminTabs" role="tablist">
+  <li class="nav-item">
+    <button class="nav-link active" id="properties-tab" data-bs-toggle="tab" data-bs-target="#properties" type="button" role="tab">Properties</button>
+  </li>
+  <li class="nav-item">
+    <button class="nav-link" id="leads-tab" data-bs-toggle="tab" data-bs-target="#leads" type="button" role="tab">Leads</button>
+  </li>
+  <li class="nav-item">
+    <button class="nav-link" id="bookings-tab" data-bs-toggle="tab" data-bs-target="#bookings" type="button" role="tab">Bookings</button>
+  </li>
+  <li class="nav-item">
+    <button class="nav-link" id="audit-tab" data-bs-toggle="tab" data-bs-target="#audit" type="button" role="tab">Audit Log</button>
+  </li>
+</ul>
+
+<div class="tab-content mt-3" id="adminTabsContent">
+  <div class="tab-pane fade show active" id="properties" role="tabpanel">
+    <div class="card">
+        <div class="card-body">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>City</th>
+                        <th>Address</th>
+                        <th>Price</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var prop in properties)
+                    {
+                        <tr>
+                            <td>@prop.City</td>
+                            <td>@prop.Address</td>
+                            <td>@prop.Price:C</td>
+                            <td><span class="badge @GetStatusBadgeClass(prop.Status)">@prop.Status</span></td>
+                            <td>
+                                @if (prop.Status == PropertyStatus.Pending)
+                                {
+                                    <button class="btn btn-sm btn-success" @onclick="() => UpdatePropertyStatus(prop, PropertyStatus.Approved)">Approve</button>
+                                    <button class="btn btn-sm btn-danger" @onclick="() => UpdatePropertyStatus(prop, PropertyStatus.Rejected)">Reject</button>
+                                }
+                                @if (prop.Status == PropertyStatus.Booked)
+                                {
+                                    <button class="btn btn-sm btn-warning" @onclick="() => UpdatePropertyStatus(prop, PropertyStatus.Closed)">Close Deal</button>
+                                    <button class="btn btn-sm btn-info" @onclick="() => UpdatePropertyStatus(prop, PropertyStatus.Active)">Release</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+  </div>
+
+  <div class="tab-pane fade" id="leads" role="tabpanel">
+    <div class="card">
+        <div class="card-body">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Property</th>
+                        <th>User ID</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var lead in leads)
+                    {
+                        <tr>
+                            <td>@lead.Property?.Address</td>
+                            <td>@lead.TelegramUserId</td>
+                            <td><span class="badge @GetLeadBadgeClass(lead.Status)">@lead.Status</span></td>
+                            <td>
+                                @if (lead.Status == LeadStatus.Pending)
+                                {
+                                    <button class="btn btn-sm btn-success" @onclick="() => ApproveLead(lead)">Approve</button>
+                                    <button class="btn btn-sm btn-danger" @onclick="() => UpdateLeadStatus(lead, LeadStatus.Rejected)">Reject</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+  </div>
+
+  <div class="tab-pane fade" id="bookings" role="tabpanel">
+    <div class="card">
+        <div class="card-body">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Property</th>
+                        <th>User ID</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var booking in bookings)
+                    {
+                        <tr>
+                            <td>@booking.Property?.Address</td>
+                            <td>@booking.TelegramUserId</td>
+                            <td><span class="badge @GetBookingBadgeClass(booking.Status)">@booking.Status</span></td>
+                            <td>
+                                @if (booking.Status == BookingStatus.Pending)
+                                {
+                                    <button class="btn btn-sm btn-success" @onclick="() => ConfirmBooking(booking)">Confirm</button>
+                                    <button class="btn btn-sm btn-danger" @onclick="() => UpdateBookingStatus(booking, BookingStatus.Cancelled)">Cancel</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+  </div>
+
+  <div class="tab-pane fade" id="audit" role="tabpanel">
+    <div class="card">
+        <div class="card-body">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Action</th>
+                        <th>Message</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var log in auditLogs)
+                    {
+                        <tr>
+                            <td>@log.Timestamp</td>
+                            <td>@log.Action</td>
+                            <td>@log.Message</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+  </div>
+</div>
+</div>
+
+@code {
+    private List<Property> properties = new();
+    private List<Lead> leads = new();
+    private List<Booking> bookings = new();
+    private List<AuditLog> auditLogs = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        properties = await Context.Properties.OrderByDescending(p => p.CreatedAt).ToListAsync();
+        leads = await Context.Leads.Include(l => l.Property).OrderByDescending(l => l.CreatedAt).ToListAsync();
+        bookings = await Context.Bookings.Include(b => b.Property).OrderByDescending(b => b.CreatedAt).ToListAsync();
+        auditLogs = await Context.AuditLogs.OrderByDescending(a => a.Timestamp).Take(100).ToListAsync();
+    }
+
+    private async Task LogAction(string action, string entity, int id, string message)
+    {
+        Context.AuditLogs.Add(new AuditLog { Action = action, EntityName = entity, EntityId = id, Message = message });
+        await Context.SaveChangesAsync();
+    }
+
+    private async Task UpdatePropertyStatus(Property prop, PropertyStatus status)
+    {
+        var oldStatus = prop.Status;
+        prop.Status = status;
+        await LogAction("UpdatePropertyStatus", "Property", prop.Id, $"Changed status from {oldStatus} to {status}");
+        await Context.SaveChangesAsync();
+        await LoadData();
+    }
+
+    private async Task UpdateLeadStatus(Lead lead, LeadStatus status)
+    {
+        var oldStatus = lead.Status;
+        lead.Status = status;
+        await LogAction("UpdateLeadStatus", "Lead", lead.Id, $"Changed status from {oldStatus} to {status}");
+        await Context.SaveChangesAsync();
+        await LoadData();
+    }
+
+    private async Task ApproveLead(Lead lead)
+    {
+        lead.Status = LeadStatus.Approved;
+        await LogAction("ApproveLead", "Lead", lead.Id, "Lead approved, notifying user.");
+        await Context.SaveChangesAsync();
+        await NotificationService.NotifyLeadApprovedAsync(lead.TelegramUserId, lead.PropertyId);
+        await LoadData();
+    }
+
+    private async Task ConfirmBooking(Booking booking)
+    {
+        if (booking.Property != null && booking.Property.Status == PropertyStatus.Booked)
+        {
+            return;
+        }
+
+        booking.Status = BookingStatus.Confirmed;
+        if (booking.Property != null)
+        {
+            booking.Property.Status = PropertyStatus.Booked;
+        }
+        await LogAction("ConfirmBooking", "Booking", booking.Id, "Booking confirmed, property marked as Booked.");
+        await Context.SaveChangesAsync();
+        await NotificationService.NotifyBookingConfirmedAsync(booking.TelegramUserId, booking.PropertyId);
+        await LoadData();
+    }
+
+    private async Task UpdateBookingStatus(Booking booking, BookingStatus status)
+    {
+        var oldStatus = booking.Status;
+        booking.Status = status;
+        await LogAction("UpdateBookingStatus", "Booking", booking.Id, $"Changed status from {oldStatus} to {status}");
+        await Context.SaveChangesAsync();
+        await LoadData();
+    }
+
+    private string GetStatusBadgeClass(PropertyStatus status) => status switch
+    {
+        PropertyStatus.Pending => "bg-secondary",
+        PropertyStatus.Approved => "bg-info",
+        PropertyStatus.Active => "bg-success",
+        PropertyStatus.Booked => "bg-warning text-dark",
+        PropertyStatus.Closed => "bg-dark",
+        PropertyStatus.Rejected => "bg-danger",
+        _ => "bg-light text-dark"
+    };
+
+    private string GetLeadBadgeClass(LeadStatus status) => status switch
+    {
+        LeadStatus.Pending => "bg-secondary",
+        LeadStatus.Approved => "bg-success",
+        LeadStatus.Rejected => "bg-danger",
+        _ => "bg-light text-dark"
+    };
+
+    private string GetBookingBadgeClass(BookingStatus status) => status switch
+    {
+        BookingStatus.Pending => "bg-secondary",
+        BookingStatus.Confirmed => "bg-success",
+        BookingStatus.Cancelled => "bg-danger",
+        _ => "bg-light text-dark"
+    };
+}

@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="RealEstatePlatform.Admin/RealEstatePlatform.Admin.csproj" />
+  <Project Path="RealEstatePlatform.Api/RealEstatePlatform.Api.csproj" />
+  <Project Path="RealEstatePlatform.Bot/RealEstatePlatform.Bot.csproj" />
+  <Project Path="RealEstatePlatform.Domain/RealEstatePlatform.Domain.csproj" />
+  <Project Path="RealEstatePlatform.Infrastructure/RealEstatePlatform.Infrastructure.csproj" />
+  <Project Path="RealEstatePlatform.Tests/RealEstatePlatform.Tests.csproj" />
+</Solution>
